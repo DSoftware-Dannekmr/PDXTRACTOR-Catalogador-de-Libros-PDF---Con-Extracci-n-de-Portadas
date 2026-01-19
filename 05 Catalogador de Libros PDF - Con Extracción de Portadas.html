@@ -1,0 +1,2192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catalogador de Libros PDF - Catálogo Imprimible</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 1900px;
+            margin: 0 auto;
+            padding: 15px;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(239,68,68,0.2);
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            background: linear-gradient(45deg, #ef4444, #f97316, #eab308);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p { color: #888; margin-top: 5px; font-size: 0.9rem; }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 1200px) {
+            .main-layout { grid-template-columns: 1fr; }
+        }
+
+        .panel {
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px;
+            padding: 18px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .panel-header h2 {
+            font-size: 1rem;
+            color: #f97316;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 8px 14px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 6px;
+            color: #888;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+
+        .tab:hover, .tab.active {
+            background: linear-gradient(45deg, #ef4444, #f97316);
+            color: #fff;
+            border-color: transparent;
+        }
+
+        .section {
+            margin-bottom: 18px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .section:last-child { border-bottom: none; }
+
+        .section-title {
+            font-size: 0.85rem;
+            color: #f97316;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #999;
+            font-size: 0.8rem;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 6px;
+            color: #fff;
+            font-size: 0.9rem;
+        }
+
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #f97316;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #ef4444, #f97316);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(239,68,68,0.4);
+        }
+
+        .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; }
+        .btn-success { background: linear-gradient(45deg, #10b981, #34d399); color: #fff; }
+        .btn-info { background: #3b82f6; color: #fff; }
+        .btn-warning { background: #eab308; color: #000; }
+        .btn-danger { background: #ef4444; color: #fff; }
+        .btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+        .btn-block { width: 100%; }
+        .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        /* Drop Zone */
+        .drop-zone {
+            border: 2px dashed rgba(239,68,68,0.4);
+            border-radius: 12px;
+            padding: 30px 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 15px;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #ef4444;
+            background: rgba(239,68,68,0.1);
+        }
+
+        .drop-zone-icon { font-size: 2.5rem; margin-bottom: 10px; }
+        .drop-zone p { color: #888; font-size: 0.85rem; margin: 3px 0; }
+        .drop-zone input { display: none; }
+
+        /* Progress */
+        .progress-container {
+            margin: 15px 0;
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(45deg, #ef4444, #f97316);
+            transition: width 0.3s;
+        }
+
+        .progress-text {
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 5px;
+            text-align: center;
+        }
+
+        /* Stats */
+        .stats-bar {
+            display: flex;
+            gap: 15px;
+            padding: 12px 15px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .stat { color: #888; font-size: 0.85rem; }
+        .stat strong { color: #f97316; }
+
+        /* Books Grid */
+        .books-view {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .view-btn {
+            padding: 8px 15px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 6px;
+            color: #888;
+            cursor: pointer;
+        }
+
+        .view-btn:hover, .view-btn.active {
+            background: rgba(239,68,68,0.2);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        .books-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .books-list {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .book-card {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .book-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(239,68,68,0.5);
+        }
+
+        .book-card.selected {
+            border-color: #ef4444;
+            box-shadow: 0 0 20px rgba(239,68,68,0.3);
+        }
+
+        .book-cover {
+            width: 100%;
+            aspect-ratio: 2/3;
+            background: linear-gradient(135deg, #2d2d2d, #1a1a1a);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .book-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .book-cover-placeholder {
+            font-size: 3rem;
+            color: #444;
+        }
+
+        .book-cover-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .spinner {
+            width: 30px;
+            height: 30px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: #ef4444;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .book-info {
+            padding: 12px;
+        }
+
+        .book-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .book-author {
+            font-size: 0.75rem;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .book-category {
+            display: inline-block;
+            font-size: 0.65rem;
+            padding: 3px 8px;
+            background: rgba(239,68,68,0.2);
+            color: #ef4444;
+            border-radius: 10px;
+        }
+
+        /* Book List View */
+        .book-list-item {
+            display: flex;
+            gap: 15px;
+            padding: 12px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .book-list-item:hover { background: rgba(0,0,0,0.3); }
+        .book-list-item.selected { border-color: #ef4444; }
+
+        .book-list-cover {
+            width: 50px;
+            height: 70px;
+            background: #222;
+            border-radius: 4px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .book-list-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .book-list-info { flex: 1; }
+        .book-list-title { font-weight: 600; margin-bottom: 3px; }
+        .book-list-meta { font-size: 0.75rem; color: #888; }
+
+        .book-list-actions {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .book-list-actions button {
+            padding: 5px 8px;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            border-radius: 4px;
+            color: #888;
+            cursor: pointer;
+        }
+
+        .book-list-actions button:hover { color: #fff; }
+
+        /* Edit Panel */
+        .edit-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .edit-panel-header {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .edit-cover {
+            width: 100px;
+            height: 140px;
+            background: #222;
+            border-radius: 6px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .edit-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .edit-info { flex: 1; }
+
+        /* Categories */
+        .category-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .category-chip {
+            padding: 5px 12px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 15px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .category-chip:hover, .category-chip.active {
+            background: rgba(239,68,68,0.2);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        /* Catalog Preview */
+        .catalog-container {
+            background: #fff;
+            color: #000;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .catalog-page {
+            width: 8.5in;
+            min-height: 11in;
+            padding: 0.5in;
+            background: #fff;
+            margin: 0 auto;
+            box-shadow: 0 5px 30px rgba(0,0,0,0.3);
+        }
+
+        .catalog-header {
+            text-align: center;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #333;
+            margin-bottom: 20px;
+        }
+
+        .catalog-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: #1a1a1a;
+            margin-bottom: 5px;
+        }
+
+        .catalog-subtitle {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .catalog-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        .catalog-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+        .catalog-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+        .catalog-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+        .catalog-item {
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: #fafafa;
+        }
+
+        .catalog-item-cover {
+            width: 60px;
+            height: 85px;
+            background: #eee;
+            border-radius: 4px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .catalog-item-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .catalog-item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .catalog-item-title {
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 3px;
+            color: #1a1a1a;
+        }
+
+        .catalog-item-author {
+            font-size: 9px;
+            color: #666;
+            margin-bottom: 3px;
+        }
+
+        .catalog-item-category {
+            font-size: 8px;
+            padding: 2px 6px;
+            background: #e0e0e0;
+            border-radius: 8px;
+            display: inline-block;
+        }
+
+        .catalog-item-number {
+            font-size: 9px;
+            color: #999;
+            margin-top: 3px;
+        }
+
+        /* Compact Catalog */
+        .catalog-compact .catalog-item {
+            flex-direction: column;
+            text-align: center;
+            padding: 8px;
+        }
+
+        .catalog-compact .catalog-item-cover {
+            width: 100%;
+            height: auto;
+            aspect-ratio: 2/3;
+            margin: 0 auto;
+        }
+
+        /* List Catalog */
+        .catalog-list .catalog-item {
+            border: none;
+            border-bottom: 1px solid #eee;
+            border-radius: 0;
+            background: transparent;
+            padding: 8px 0;
+        }
+
+        .catalog-list .catalog-item-cover {
+            width: 40px;
+            height: 55px;
+        }
+
+        /* Export Options */
+        .export-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .export-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .export-btn:hover {
+            border-color: #ef4444;
+            background: rgba(239,68,68,0.1);
+        }
+
+        .export-btn .icon { font-size: 1.5rem; margin-bottom: 5px; }
+        .export-btn .label { font-size: 0.85rem; font-weight: 600; }
+        .export-btn .desc { font-size: 0.65rem; color: #666; margin-top: 3px; }
+
+        /* Checkbox */
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+            margin-bottom: 6px;
+            cursor: pointer;
+        }
+
+        .checkbox-item input { accent-color: #ef4444; }
+        .checkbox-item label { cursor: pointer; font-size: 0.85rem; }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow: auto;
+        }
+
+        .modal.active { display: flex; }
+
+        .modal-content {
+            background: #1a1a2e;
+            padding: 25px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 900px;
+            max-height: 90vh;
+            overflow: auto;
+        }
+
+        .modal-content.wide { max-width: 1200px; }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 4000;
+        }
+
+        .toast {
+            background: rgba(0,0,0,0.95);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-top: 8px;
+            animation: slideIn 0.3s ease;
+            border-left: 4px solid #ef4444;
+            font-size: 0.9rem;
+        }
+
+        .toast.success { border-left-color: #10b981; }
+        .toast.error { border-left-color: #ef4444; }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        ::-webkit-scrollbar-thumb { background: #ef4444; border-radius: 4px; }
+
+        .hidden { display: none !important; }
+
+        /* Print Styles */
+        @media print {
+            body { background: white; }
+            .no-print { display: none !important; }
+            .catalog-page {
+                box-shadow: none;
+                margin: 0;
+                padding: 0.3in;
+            }
+        }
+
+        /* Catalog Styles */
+        .catalog-style-modern .catalog-item {
+            border: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .catalog-style-classic .catalog-item {
+            border: 2px solid #8b4513;
+            background: #fffef5;
+        }
+
+        .catalog-style-minimal .catalog-item {
+            border: none;
+            background: transparent;
+            border-bottom: 1px solid #eee;
+            border-radius: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 Catalogador de Libros PDF</h1>
+            <p>Extrae portadas automáticamente • Organiza tu biblioteca • Genera catálogos imprimibles</p>
+        </header>
+
+        <div class="main-layout">
+            <!-- Left Panel -->
+            <div class="panel no-print">
+                <div class="panel-header">
+                    <h2>📖 Biblioteca</h2>
+                    <span class="stat"><strong id="bookCount">0</strong> libros</span>
+                </div>
+
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab('upload')">📥 Cargar</button>
+                    <button class="tab" onclick="switchTab('edit')">✏️ Editar</button>
+                    <button class="tab" onclick="switchTab('catalog')">📄 Catálogo</button>
+                    <button class="tab" onclick="switchTab('export')">📤 Exportar</button>
+                </div>
+
+                <!-- Upload Tab -->
+                <div id="uploadTab" class="tab-content">
+                    <div class="drop-zone" id="dropZone">
+                        <div class="drop-zone-icon">📚</div>
+                        <p><strong>Arrastra archivos PDF</strong></p>
+                        <p>Se extraerá la portada automáticamente</p>
+                        <input type="file" id="fileInput" multiple accept=".pdf">
+                    </div>
+
+                    <div class="progress-container hidden" id="progressContainer">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                        <div class="progress-text" id="progressText">Procesando...</div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">📁 Categorías Predefinidas</div>
+                        <div class="category-chips" id="categoryChips">
+                            <span class="category-chip" data-cat="Ficción">📖 Ficción</span>
+                            <span class="category-chip" data-cat="No Ficción">📚 No Ficción</span>
+                            <span class="category-chip" data-cat="Ciencia">🔬 Ciencia</span>
+                            <span class="category-chip" data-cat="Historia">📜 Historia</span>
+                            <span class="category-chip" data-cat="Tecnología">💻 Tecnología</span>
+                            <span class="category-chip" data-cat="Arte">🎨 Arte</span>
+                            <span class="category-chip" data-cat="Filosofía">🧠 Filosofía</span>
+                            <span class="category-chip" data-cat="Economía">📊 Economía</span>
+                            <span class="category-chip" data-cat="Infantil">👶 Infantil</span>
+                            <span class="category-chip" data-cat="Educación">🎓 Educación</span>
+                            <span class="category-chip" data-cat="Manual">📋 Manual</span>
+                            <span class="category-chip" data-cat="Revista">📰 Revista</span>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Categoría personalizada</label>
+                            <div style="display:flex; gap:8px;">
+                                <input type="text" id="customCategory" placeholder="Nueva categoría...">
+                                <button class="btn btn-sm btn-secondary" onclick="addCategory()">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">🔧 Opciones de Extracción</div>
+                        
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="autoExtractCover" checked>
+                            <label for="autoExtractCover">Extraer portada automáticamente</label>
+                        </div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cleanTitles" checked>
+                            <label for="cleanTitles">Limpiar títulos automáticamente</label>
+                        </div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="detectAuthor">
+                            <label for="detectAuthor">Intentar detectar autor del nombre</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Edit Tab -->
+                <div id="editTab" class="tab-content hidden">
+                    <div id="editPanel" class="edit-panel hidden">
+                        <div class="edit-panel-header">
+                            <div class="edit-cover" id="editCover">
+                                <div style="display:flex;align-items:center;justify-content:center;height:100%;color:#666;">📖</div>
+                            </div>
+                            <div class="edit-info">
+                                <div class="form-group">
+                                    <label>Título</label>
+                                    <input type="text" id="editTitle" onchange="updateBook()">
+                                </div>
+                                <div class="form-group">
+                                    <label>Autor</label>
+                                    <input type="text" id="editAuthor" placeholder="Autor desconocido" onchange="updateBook()">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Categoría</label>
+                                <select id="editCategory" onchange="updateBook()">
+                                    <option value="">Sin categoría</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Año</label>
+                                <input type="number" id="editYear" placeholder="2024" onchange="updateBook()">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Editorial</label>
+                            <input type="text" id="editPublisher" placeholder="Editorial" onchange="updateBook()">
+                        </div>
+
+                        <div class="form-group">
+                            <label>ISBN</label>
+                            <input type="text" id="editISBN" placeholder="978-..." onchange="updateBook()">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Notas</label>
+                            <textarea id="editNotes" placeholder="Notas adicionales..." style="min-height:60px;" onchange="updateBook()"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Cambiar portada</label>
+                            <input type="file" id="coverInput" accept="image/*" onchange="changeCover(event)">
+                        </div>
+
+                        <div class="btn-group">
+                            <button class="btn btn-danger btn-sm" onclick="deleteBook()">🗑️ Eliminar</button>
+                        </div>
+                    </div>
+
+                    <div id="noBookSelected" style="text-align:center; padding:40px; color:#666;">
+                        <div style="font-size:3rem; margin-bottom:10px;">📖</div>
+                        <p>Selecciona un libro para editar</p>
+                    </div>
+                </div>
+
+                <!-- Catalog Tab -->
+                <div id="catalogTab" class="tab-content hidden">
+                    <div class="section">
+                        <div class="section-title">📐 Diseño del Catálogo</div>
+
+                        <div class="form-group">
+                            <label>Estilo</label>
+                            <select id="catalogStyle" onchange="updateCatalogPreview()">
+                                <option value="modern">Moderno</option>
+                                <option value="classic">Clásico</option>
+                                <option value="minimal">Minimalista</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Disposición</label>
+                            <select id="catalogLayout" onchange="updateCatalogPreview()">
+                                <option value="grid">Cuadrícula con portada</option>
+                                <option value="compact">Compacto (solo portadas)</option>
+                                <option value="list">Lista detallada</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Columnas</label>
+                            <select id="catalogCols" onchange="updateCatalogPreview()">
+                                <option value="2">2 columnas</option>
+                                <option value="3" selected>3 columnas</option>
+                                <option value="4">4 columnas</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Ordenar por</label>
+                            <select id="catalogSort" onchange="updateCatalogPreview()">
+                                <option value="title">Título (A-Z)</option>
+                                <option value="title-desc">Título (Z-A)</option>
+                                <option value="author">Autor</option>
+                                <option value="category">Categoría</option>
+                                <option value="year">Año</option>
+                                <option value="added">Fecha de agregado</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">📝 Encabezado</div>
+
+                        <div class="form-group">
+                            <label>Título del catálogo</label>
+                            <input type="text" id="catalogTitle" value="Catálogo de Libros" onchange="updateCatalogPreview()">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Subtítulo</label>
+                            <input type="text" id="catalogSubtitle" placeholder="Mi Biblioteca Personal" onchange="updateCatalogPreview()">
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">⚙️ Opciones</div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="showCover" checked onchange="updateCatalogPreview()">
+                            <label for="showCover">Mostrar portadas</label>
+                        </div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="showAuthor" checked onchange="updateCatalogPreview()">
+                            <label for="showAuthor">Mostrar autor</label>
+                        </div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="showCategory" checked onchange="updateCatalogPreview()">
+                            <label for="showCategory">Mostrar categoría</label>
+                        </div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="showNumber" checked onchange="updateCatalogPreview()">
+                            <label for="showNumber">Mostrar numeración</label>
+                        </div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="showYear" onchange="updateCatalogPreview()">
+                            <label for="showYear">Mostrar año</label>
+                        </div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="groupByCategory" onchange="updateCatalogPreview()">
+                            <label for="groupByCategory">Agrupar por categoría</label>
+                        </div>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary btn-block" onclick="openCatalogPreview()">👁️ Vista Previa</button>
+                    </div>
+                </div>
+
+                <!-- Export Tab -->
+                <div id="exportTab" class="tab-content hidden">
+                    <div class="section">
+                        <div class="section-title">📤 Formatos de Exportación</div>
+
+                        <div class="export-grid">
+                            <div class="export-btn" onclick="exportFormat('pdf')">
+                                <span class="icon">📄</span>
+                                <span class="label">PDF</span>
+                                <span class="desc">Catálogo imprimible</span>
+                            </div>
+                            <div class="export-btn" onclick="exportFormat('html')">
+                                <span class="icon">🌐</span>
+                                <span class="label">HTML</span>
+                                <span class="desc">Página web</span>
+                            </div>
+                            <div class="export-btn" onclick="exportFormat('excel')">
+                                <span class="icon">📊</span>
+                                <span class="label">Excel</span>
+                                <span class="desc">Hoja de cálculo</span>
+                            </div>
+                            <div class="export-btn" onclick="exportFormat('csv')">
+                                <span class="icon">📑</span>
+                                <span class="label">CSV</span>
+                                <span class="desc">Datos tabulares</span>
+                            </div>
+                            <div class="export-btn" onclick="exportFormat('json')">
+                                <span class="icon">📋</span>
+                                <span class="label">JSON</span>
+                                <span class="desc">Datos estructurados</span>
+                            </div>
+                            <div class="export-btn" onclick="exportFormat('txt')">
+                                <span class="icon">📝</span>
+                                <span class="label">TXT</span>
+                                <span class="desc">Texto plano</span>
+                            </div>
+                            <div class="export-btn" onclick="exportFormat('md')">
+                                <span class="icon">📓</span>
+                                <span class="label">Markdown</span>
+                                <span class="desc">Formato MD</span>
+                            </div>
+                            <div class="export-btn" onclick="exportFormat('image')">
+                                <span class="icon">🖼️</span>
+                                <span class="label">Imagen</span>
+                                <span class="desc">PNG del catálogo</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">⚙️ Opciones</div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="exportCovers" checked>
+                            <label for="exportCovers">Incluir portadas (HTML/PDF)</label>
+                        </div>
+
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="exportStats" checked>
+                            <label for="exportStats">Incluir estadísticas</label>
+                        </div>
+
+                        <div class="form-group" style="margin-top:10px;">
+                            <label>Nombre del archivo</label>
+                            <input type="text" id="exportFilename" value="catalogo_libros">
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">📥 Importar/Guardar</div>
+
+                        <div class="form-group">
+                            <label>Importar biblioteca (JSON)</label>
+                            <input type="file" id="importFile" accept=".json">
+                        </div>
+
+                        <div class="btn-group">
+                            <button class="btn btn-secondary btn-block" onclick="importLibrary()">📥 Importar</button>
+                        </div>
+                        <div class="btn-group" style="margin-top:8px;">
+                            <button class="btn btn-info btn-block" onclick="saveLibrary()">💾 Guardar Biblioteca</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter/Sort -->
+                <div class="section" style="margin-top:15px; border-top:1px solid rgba(255,255,255,0.1); padding-top:15px;">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Filtrar categoría</label>
+                            <select id="filterCategory" onchange="renderBooks()">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Ordenar</label>
+                            <select id="sortBooks" onchange="renderBooks()">
+                                <option value="title">Título A-Z</option>
+                                <option value="title-desc">Título Z-A</option>
+                                <option value="author">Autor</option>
+                                <option value="category">Categoría</option>
+                                <option value="added">Recientes</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <input type="text" id="searchBooks" placeholder="🔍 Buscar libros..." oninput="renderBooks()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Books Display -->
+            <div class="panel no-print">
+                <div class="panel-header">
+                    <h2>📚 Colección</h2>
+                    <div class="btn-group">
+                        <button class="btn btn-sm btn-secondary" onclick="selectAllBooks()">☑️ Todo</button>
+                        <button class="btn btn-sm btn-secondary" onclick="deselectAllBooks()">⬜ Nada</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteSelectedBooks()">🗑️</button>
+                    </div>
+                </div>
+
+                <div class="stats-bar">
+                    <div class="stat">Total: <strong id="totalBooks">0</strong></div>
+                    <div class="stat">Categorías: <strong id="totalCategories">0</strong></div>
+                    <div class="stat">Con portada: <strong id="withCover">0</strong></div>
+                </div>
+
+                <div class="books-view">
+                    <button class="view-btn active" data-view="grid" onclick="setView('grid')">▦ Cuadrícula</button>
+                    <button class="view-btn" data-view="list" onclick="setView('list')">☰ Lista</button>
+                </div>
+
+                <div id="booksContainer">
+                    <div class="books-grid" id="booksGrid">
+                        <div style="grid-column: 1/-1; text-align:center; padding:60px; color:#555;">
+                            <div style="font-size:4rem; margin-bottom:15px;">📚</div>
+                            <h3>Sin libros</h3>
+                            <p>Arrastra archivos PDF para comenzar</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Catalog Preview Modal -->
+    <div class="modal" id="catalogModal">
+        <div class="modal-content wide">
+            <div class="modal-header">
+                <h2>Vista Previa del Catálogo</h2>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-success" onclick="printCatalog()">🖨️ Imprimir</button>
+                    <button class="btn btn-sm btn-primary" onclick="exportCatalogImage()">📥 Guardar Imagen</button>
+                    <button class="modal-close" onclick="closeModal('catalogModal')">×</button>
+                </div>
+            </div>
+            <div style="overflow:auto; max-height:70vh; background:#888; padding:20px;">
+                <div id="catalogPreview"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // Initialize PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // State
+        let books = JSON.parse(localStorage.getItem('pdfLibrary')) || [];
+        let categories = JSON.parse(localStorage.getItem('pdfCategories')) || [
+            'Ficción', 'No Ficción', 'Ciencia', 'Historia', 'Tecnología', 
+            'Arte', 'Filosofía', 'Economía', 'Infantil', 'Educación', 'Manual', 'Revista'
+        ];
+        let selectedBookId = null;
+        let currentView = 'grid';
+        let selectedBooks = new Set();
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            setupDropZone();
+            setupCategoryChips();
+            renderBooks();
+            updateCategorySelects();
+            loadSavedLibrary();
+        });
+
+        // Toast
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Tabs
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+            event.target.classList.add('active');
+            document.getElementById(tab + 'Tab').classList.remove('hidden');
+        }
+
+        // Setup Drop Zone
+        function setupDropZone() {
+            const dropZone = document.getElementById('dropZone');
+            const fileInput = document.getElementById('fileInput');
+
+            dropZone.addEventListener('click', () => fileInput.click());
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                handleFiles(e.dataTransfer.files);
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                handleFiles(e.target.files);
+                fileInput.value = '';
+            });
+        }
+
+        // Setup Category Chips
+        function setupCategoryChips() {
+            document.querySelectorAll('.category-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    chip.classList.toggle('active');
+                });
+            });
+        }
+
+        // Add Category
+        function addCategory() {
+            const input = document.getElementById('customCategory');
+            const cat = input.value.trim();
+            if (cat && !categories.includes(cat)) {
+                categories.push(cat);
+                localStorage.setItem('pdfCategories', JSON.stringify(categories));
+                
+                const container = document.getElementById('categoryChips');
+                const chip = document.createElement('span');
+                chip.className = 'category-chip';
+                chip.dataset.cat = cat;
+                chip.textContent = cat;
+                chip.addEventListener('click', () => chip.classList.toggle('active'));
+                container.appendChild(chip);
+                
+                updateCategorySelects();
+                input.value = '';
+                showToast('Categoría agregada', 'success');
+            }
+        }
+
+        // Update Category Selects
+        function updateCategorySelects() {
+            const selects = ['editCategory', 'filterCategory'];
+            selects.forEach(id => {
+                const select = document.getElementById(id);
+                if (select) {
+                    const currentValue = select.value;
+                    select.innerHTML = '<option value="">Sin categoría</option>' +
+                        categories.map(c => `<option value="${c}">${c}</option>`).join('');
+                    select.value = currentValue;
+                }
+            });
+        }
+
+        // Handle Files
+        async function handleFiles(files) {
+            const pdfFiles = Array.from(files).filter(f => f.type === 'application/pdf');
+            if (pdfFiles.length === 0) {
+                showToast('Selecciona archivos PDF', 'error');
+                return;
+            }
+
+            const progressContainer = document.getElementById('progressContainer');
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+            
+            progressContainer.classList.remove('hidden');
+            
+            const autoExtract = document.getElementById('autoExtractCover').checked;
+            const cleanTitles = document.getElementById('cleanTitles').checked;
+            const detectAuthor = document.getElementById('detectAuthor').checked;
+            const selectedCategory = getSelectedCategory();
+
+            for (let i = 0; i < pdfFiles.length; i++) {
+                const file = pdfFiles[i];
+                progressText.textContent = `Procesando ${i + 1} de ${pdfFiles.length}: ${file.name}`;
+                progressFill.style.width = `${((i + 1) / pdfFiles.length) * 100}%`;
+
+                try {
+                    const book = await processBook(file, autoExtract, cleanTitles, detectAuthor, selectedCategory);
+                    books.push(book);
+                } catch (error) {
+                    console.error('Error processing:', file.name, error);
+                }
+
+                await new Promise(r => setTimeout(r, 100));
+            }
+
+            progressContainer.classList.add('hidden');
+            saveLibrary();
+            renderBooks();
+            showToast(`${pdfFiles.length} libro(s) agregado(s)`, 'success');
+        }
+
+        // Get Selected Category
+        function getSelectedCategory() {
+            const activeChip = document.querySelector('.category-chip.active');
+            return activeChip ? activeChip.dataset.cat : '';
+        }
+
+        // Process Book
+        async function processBook(file, autoExtract, cleanTitles, detectAuthor, category) {
+            const title = cleanTitles ? cleanTitle(file.name) : file.name.replace('.pdf', '');
+            const author = detectAuthor ? extractAuthor(file.name) : '';
+            
+            let coverData = null;
+            if (autoExtract) {
+                coverData = await extractCover(file);
+            }
+
+            return {
+                id: Date.now() + Math.random(),
+                title: title,
+                author: author,
+                category: category,
+                year: '',
+                publisher: '',
+                isbn: '',
+                notes: '',
+                cover: coverData,
+                filename: file.name,
+                filesize: file.size,
+                addedAt: new Date().toISOString()
+            };
+        }
+
+        // Clean Title
+        function cleanTitle(filename) {
+            let title = filename.replace('.pdf', '');
+            
+            // Remove common patterns
+            title = title
+                .replace(/^\d+[\s._-]+/, '') // Leading numbers
+                .replace(/[\s._-]+\d+$/, '') // Trailing numbers
+                .replace(/\[.*?\]/g, '') // Square brackets content
+                .replace(/\(.*?\)/g, '') // Parentheses content
+                .replace(/[-_]/g, ' ') // Replace dashes and underscores
+                .replace(/\s+/g, ' ') // Multiple spaces
+                .replace(/\bwww\..+?\b/gi, '') // URLs
+                .replace(/\b(epub|mobi|azw3?|pdf)\b/gi, '') // Format names
+                .trim();
+
+            // Title case
+            title = title.split(' ').map(word => 
+                word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+            ).join(' ');
+
+            return title || filename.replace('.pdf', '');
+        }
+
+        // Extract Author
+        function extractAuthor(filename) {
+            // Common patterns: "Title - Author", "Author - Title", "Title by Author"
+            const patterns = [
+                /\s+-\s+(.+?)(?:\s*\[|\s*\(|\.pdf$)/i,
+                /\sby\s+(.+?)(?:\s*\[|\s*\(|\.pdf$)/i,
+                /^(.+?)\s+-\s+/
+            ];
+
+            for (const pattern of patterns) {
+                const match = filename.match(pattern);
+                if (match) {
+                    return match[1].trim();
+                }
+            }
+            return '';
+        }
+
+        // Extract Cover
+        async function extractCover(file) {
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const page = await pdf.getPage(1);
+                
+                const scale = 2;
+                const viewport = page.getViewport({ scale });
+                
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+
+                await page.render({
+                    canvasContext: context,
+                    viewport: viewport
+                }).promise;
+
+                // Resize for storage
+                const maxHeight = 400;
+                const ratio = maxHeight / canvas.height;
+                const resizedCanvas = document.createElement('canvas');
+                resizedCanvas.width = canvas.width * ratio;
+                resizedCanvas.height = maxHeight;
+                resizedCanvas.getContext('2d').drawImage(canvas, 0, 0, resizedCanvas.width, resizedCanvas.height);
+
+                return resizedCanvas.toDataURL('image/jpeg', 0.8);
+            } catch (error) {
+                console.error('Error extracting cover:', error);
+                return null;
+            }
+        }
+
+        // Set View
+        function setView(view) {
+            currentView = view;
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.view === view);
+            });
+            renderBooks();
+        }
+
+        // Render Books
+        function renderBooks() {
+            const container = document.getElementById('booksContainer');
+            const search = document.getElementById('searchBooks').value.toLowerCase();
+            const filterCat = document.getElementById('filterCategory').value;
+            const sortBy = document.getElementById('sortBooks').value;
+
+            let filteredBooks = books.filter(book => {
+                const matchSearch = book.title.toLowerCase().includes(search) ||
+                                   book.author.toLowerCase().includes(search);
+                const matchCategory = !filterCat || book.category === filterCat;
+                return matchSearch && matchCategory;
+            });
+
+            // Sort
+            filteredBooks.sort((a, b) => {
+                switch (sortBy) {
+                    case 'title': return a.title.localeCompare(b.title);
+                    case 'title-desc': return b.title.localeCompare(a.title);
+                    case 'author': return (a.author || 'zzz').localeCompare(b.author || 'zzz');
+                    case 'category': return (a.category || 'zzz').localeCompare(b.category || 'zzz');
+                    case 'added': return new Date(b.addedAt) - new Date(a.addedAt);
+                    default: return 0;
+                }
+            });
+
+            if (filteredBooks.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align:center; padding:60px; color:#555;">
+                        <div style="font-size:4rem; margin-bottom:15px;">📚</div>
+                        <h3>Sin libros</h3>
+                        <p>Arrastra archivos PDF para comenzar</p>
+                    </div>
+                `;
+                updateStats();
+                return;
+            }
+
+            if (currentView === 'grid') {
+                container.innerHTML = `<div class="books-grid" id="booksGrid">${
+                    filteredBooks.map(book => `
+                        <div class="book-card ${selectedBookId === book.id ? 'selected' : ''} ${selectedBooks.has(book.id) ? 'selected' : ''}" 
+                             data-id="${book.id}" onclick="selectBook(${book.id}, event)">
+                            <div class="book-cover">
+                                ${book.cover ? 
+                                    `<img src="${book.cover}" alt="${escapeHtml(book.title)}">` :
+                                    `<div class="book-cover-placeholder">📖</div>`
+                                }
+                            </div>
+                            <div class="book-info">
+                                <div class="book-title">${escapeHtml(book.title)}</div>
+                                ${book.author ? `<div class="book-author">${escapeHtml(book.author)}</div>` : ''}
+                                ${book.category ? `<span class="book-category">${book.category}</span>` : ''}
+                            </div>
+                        </div>
+                    `).join('')
+                }</div>`;
+            } else {
+                container.innerHTML = `<div class="books-list">${
+                    filteredBooks.map(book => `
+                        <div class="book-list-item ${selectedBookId === book.id ? 'selected' : ''}" 
+                             data-id="${book.id}" onclick="selectBook(${book.id}, event)">
+                            <input type="checkbox" ${selectedBooks.has(book.id) ? 'checked' : ''} 
+                                   onclick="event.stopPropagation(); toggleBookSelection(${book.id})">
+                            <div class="book-list-cover">
+                                ${book.cover ? 
+                                    `<img src="${book.cover}" alt="">` :
+                                    `<div style="display:flex;align-items:center;justify-content:center;height:100%;background:#333;">📖</div>`
+                                }
+                            </div>
+                            <div class="book-list-info">
+                                <div class="book-list-title">${escapeHtml(book.title)}</div>
+                                <div class="book-list-meta">
+                                    ${book.author ? `✍️ ${book.author}` : ''}
+                                    ${book.category ? ` • 📁 ${book.category}` : ''}
+                                    ${book.year ? ` • 📅 ${book.year}` : ''}
+                                </div>
+                            </div>
+                            <div class="book-list-actions">
+                                <button onclick="event.stopPropagation(); editBookDirect(${book.id})" title="Editar">✏️</button>
+                                <button onclick="event.stopPropagation(); deleteBookDirect(${book.id})" title="Eliminar">🗑️</button>
+                            </div>
+                        </div>
+                    `).join('')
+                }</div>`;
+            }
+
+            updateStats();
+        }
+
+        // Select Book
+        function selectBook(id, event) {
+            if (event.ctrlKey || event.metaKey) {
+                toggleBookSelection(id);
+            } else {
+                selectedBookId = id;
+                loadBookToEditor(id);
+                renderBooks();
+                
+                // Switch to edit tab
+                document.querySelectorAll('.tab')[1].click();
+            }
+        }
+
+        // Toggle Book Selection
+        function toggleBookSelection(id) {
+            if (selectedBooks.has(id)) {
+                selectedBooks.delete(id);
+            } else {
+                selectedBooks.add(id);
+            }
+            renderBooks();
+        }
+
+        // Select All Books
+        function selectAllBooks() {
+            books.forEach(b => selectedBooks.add(b.id));
+            renderBooks();
+        }
+
+        // Deselect All Books
+        function deselectAllBooks() {
+            selectedBooks.clear();
+            renderBooks();
+        }
+
+        // Delete Selected Books
+        function deleteSelectedBooks() {
+            if (selectedBooks.size === 0) {
+                showToast('Selecciona libros para eliminar', 'error');
+                return;
+            }
+            if (confirm(`¿Eliminar ${selectedBooks.size} libro(s)?`)) {
+                books = books.filter(b => !selectedBooks.has(b.id));
+                selectedBooks.clear();
+                saveLibrary();
+                renderBooks();
+                showToast('Libros eliminados', 'success');
+            }
+        }
+
+        // Load Book to Editor
+        function loadBookToEditor(id) {
+            const book = books.find(b => b.id === id);
+            if (!book) return;
+
+            document.getElementById('editPanel').classList.remove('hidden');
+            document.getElementById('noBookSelected').classList.add('hidden');
+
+            document.getElementById('editTitle').value = book.title;
+            document.getElementById('editAuthor').value = book.author || '';
+            document.getElementById('editCategory').value = book.category || '';
+            document.getElementById('editYear').value = book.year || '';
+            document.getElementById('editPublisher').value = book.publisher || '';
+            document.getElementById('editISBN').value = book.isbn || '';
+            document.getElementById('editNotes').value = book.notes || '';
+
+            const coverDiv = document.getElementById('editCover');
+            if (book.cover) {
+                coverDiv.innerHTML = `<img src="${book.cover}" alt="">`;
+            } else {
+                coverDiv.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#666;">📖</div>`;
+            }
+        }
+
+        // Update Book
+        function updateBook() {
+            if (!selectedBookId) return;
+            
+            const book = books.find(b => b.id === selectedBookId);
+            if (!book) return;
+
+            book.title = document.getElementById('editTitle').value;
+            book.author = document.getElementById('editAuthor').value;
+            book.category = document.getElementById('editCategory').value;
+            book.year = document.getElementById('editYear').value;
+            book.publisher = document.getElementById('editPublisher').value;
+            book.isbn = document.getElementById('editISBN').value;
+            book.notes = document.getElementById('editNotes').value;
+
+            saveLibrary();
+            renderBooks();
+        }
+
+        // Change Cover
+        function changeCover(event) {
+            const file = event.target.files[0];
+            if (!file || !selectedBookId) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const book = books.find(b => b.id === selectedBookId);
+                if (book) {
+                    book.cover = e.target.result;
+                    saveLibrary();
+                    loadBookToEditor(selectedBookId);
+                    renderBooks();
+                    showToast('Portada actualizada', 'success');
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Delete Book
+        function deleteBook() {
+            if (!selectedBookId) return;
+            if (confirm('¿Eliminar este libro?')) {
+                books = books.filter(b => b.id !== selectedBookId);
+                selectedBookId = null;
+                document.getElementById('editPanel').classList.add('hidden');
+                document.getElementById('noBookSelected').classList.remove('hidden');
+                saveLibrary();
+                renderBooks();
+                showToast('Libro eliminado', 'success');
+            }
+        }
+
+        function editBookDirect(id) {
+            selectedBookId = id;
+            loadBookToEditor(id);
+            document.querySelectorAll('.tab')[1].click();
+        }
+
+        function deleteBookDirect(id) {
+            if (confirm('¿Eliminar este libro?')) {
+                books = books.filter(b => b.id !== id);
+                if (selectedBookId === id) selectedBookId = null;
+                saveLibrary();
+                renderBooks();
+                showToast('Libro eliminado', 'success');
+            }
+        }
+
+        // Update Stats
+        function updateStats() {
+            document.getElementById('bookCount').textContent = books.length;
+            document.getElementById('totalBooks').textContent = books.length;
+            
+            const cats = new Set(books.map(b => b.category).filter(c => c));
+            document.getElementById('totalCategories').textContent = cats.size;
+            
+            const withCover = books.filter(b => b.cover).length;
+            document.getElementById('withCover').textContent = withCover;
+        }
+
+        // Save Library
+        function saveLibrary() {
+            localStorage.setItem('pdfLibrary', JSON.stringify(books));
+        }
+
+        // Load Saved Library
+        function loadSavedLibrary() {
+            const saved = localStorage.getItem('pdfLibrary');
+            if (saved) {
+                books = JSON.parse(saved);
+                renderBooks();
+            }
+        }
+
+        // ==================== CATALOG ====================
+
+        // Open Catalog Preview
+        function openCatalogPreview() {
+            if (books.length === 0) {
+                showToast('No hay libros para el catálogo', 'error');
+                return;
+            }
+            updateCatalogPreview();
+            document.getElementById('catalogModal').classList.add('active');
+        }
+
+        // Update Catalog Preview
+        function updateCatalogPreview() {
+            const container = document.getElementById('catalogPreview');
+            const style = document.getElementById('catalogStyle').value;
+            const layout = document.getElementById('catalogLayout').value;
+            const cols = document.getElementById('catalogCols').value;
+            const sortBy = document.getElementById('catalogSort').value;
+            const title = document.getElementById('catalogTitle').value;
+            const subtitle = document.getElementById('catalogSubtitle').value;
+
+            const showCover = document.getElementById('showCover').checked;
+            const showAuthor = document.getElementById('showAuthor').checked;
+            const showCategory = document.getElementById('showCategory').checked;
+            const showNumber = document.getElementById('showNumber').checked;
+            const showYear = document.getElementById('showYear').checked;
+            const groupByCategory = document.getElementById('groupByCategory').checked;
+
+            // Sort books
+            let sortedBooks = [...books].sort((a, b) => {
+                switch (sortBy) {
+                    case 'title': return a.title.localeCompare(b.title);
+                    case 'title-desc': return b.title.localeCompare(a.title);
+                    case 'author': return (a.author || 'zzz').localeCompare(b.author || 'zzz');
+                    case 'category': return (a.category || 'zzz').localeCompare(b.category || 'zzz');
+                    case 'year': return (b.year || 0) - (a.year || 0);
+                    case 'added': return new Date(b.addedAt) - new Date(a.addedAt);
+                    default: return 0;
+                }
+            });
+
+            // Group if needed
+            let groups = {};
+            if (groupByCategory) {
+                sortedBooks.forEach(book => {
+                    const cat = book.category || 'Sin categoría';
+                    if (!groups[cat]) groups[cat] = [];
+                    groups[cat].push(book);
+                });
+            } else {
+                groups['all'] = sortedBooks;
+            }
+
+            // Generate HTML
+            let pagesHtml = '';
+            let currentNumber = 1;
+
+            for (const [groupName, groupBooks] of Object.entries(groups)) {
+                let itemsHtml = '';
+                
+                groupBooks.forEach((book, idx) => {
+                    itemsHtml += `
+                        <div class="catalog-item">
+                            ${showCover ? `
+                                <div class="catalog-item-cover">
+                                    ${book.cover ? 
+                                        `<img src="${book.cover}" alt="">` :
+                                        `<div style="display:flex;align-items:center;justify-content:center;height:100%;background:#eee;color:#999;">📖</div>`
+                                    }
+                                </div>
+                            ` : ''}
+                            <div class="catalog-item-info">
+                                <div class="catalog-item-title">${escapeHtml(book.title)}</div>
+                                ${showAuthor && book.author ? `<div class="catalog-item-author">✍️ ${escapeHtml(book.author)}</div>` : ''}
+                                ${showCategory && book.category ? `<span class="catalog-item-category">${book.category}</span>` : ''}
+                                ${showYear && book.year ? `<span class="catalog-item-category" style="margin-left:5px;">${book.year}</span>` : ''}
+                                ${showNumber ? `<div class="catalog-item-number">#${currentNumber++}</div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                const groupHeader = groupByCategory && groupName !== 'all' ? 
+                    `<h3 style="margin: 20px 0 10px; padding-bottom: 5px; border-bottom: 2px solid #333; font-size: 14px;">📁 ${groupName} (${groupBooks.length})</h3>` : '';
+
+                pagesHtml += `
+                    <div class="catalog-page catalog-style-${style}">
+                        <div class="catalog-header">
+                            <div class="catalog-title">${escapeHtml(title)}</div>
+                            ${subtitle ? `<div class="catalog-subtitle">${escapeHtml(subtitle)}</div>` : ''}
+                            <div class="catalog-subtitle">Total: ${books.length} libros • ${new Date().toLocaleDateString()}</div>
+                        </div>
+                        ${groupHeader}
+                        <div class="catalog-grid cols-${cols} ${layout === 'list' ? 'catalog-list' : ''} ${layout === 'compact' ? 'catalog-compact' : ''}">
+                            ${itemsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `<div class="catalog-container">${pagesHtml}</div>`;
+        }
+
+        // Print Catalog
+        function printCatalog() {
+            const content = document.getElementById('catalogPreview').innerHTML;
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Catálogo de Libros</title>
+                    <style>
+                        body { margin: 0; font-family: Georgia, serif; }
+                        .catalog-page { width: 8.5in; min-height: 11in; padding: 0.5in; background: #fff; }
+                        .catalog-header { text-align: center; padding-bottom: 20px; border-bottom: 2px solid #333; margin-bottom: 20px; }
+                        .catalog-title { font-size: 24px; font-weight: 800; }
+                        .catalog-subtitle { font-size: 12px; color: #666; }
+                        .catalog-grid { display: grid; gap: 15px; }
+                        .catalog-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+                        .catalog-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+                        .catalog-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+                        .catalog-item { display: flex; gap: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+                        .catalog-item-cover { width: 60px; height: 85px; }
+                        .catalog-item-cover img { width: 100%; height: 100%; object-fit: cover; }
+                        .catalog-item-title { font-size: 11px; font-weight: 700; }
+                        .catalog-item-author { font-size: 9px; color: #666; }
+                        .catalog-item-category { font-size: 8px; padding: 2px 6px; background: #e0e0e0; border-radius: 8px; display: inline-block; }
+                        .catalog-item-number { font-size: 9px; color: #999; }
+                        @media print { body { -webkit-print-color-adjust: exact; } }
+                    </style>
+                </head>
+                <body>${content}</body>
+                </html>
+            `);
+            printWindow.document.close();
+            setTimeout(() => printWindow.print(), 500);
+        }
+
+        // Export Catalog Image
+        async function exportCatalogImage() {
+            const element = document.querySelector('#catalogPreview .catalog-page');
+            if (!element) return;
+
+            try {
+                const canvas = await html2canvas(element, { scale: 2, backgroundColor: '#fff' });
+                canvas.toBlob(blob => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'catalogo_libros.png';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    showToast('Imagen exportada', 'success');
+                }, 'image/png');
+            } catch (error) {
+                showToast('Error al exportar', 'error');
+            }
+        }
+
+        // ==================== EXPORT ====================
+
+        // Export Format
+        function exportFormat(format) {
+            if (books.length === 0) {
+                showToast('No hay libros para exportar', 'error');
+                return;
+            }
+
+            const filename = document.getElementById('exportFilename').value || 'catalogo_libros';
+            const includeCovers = document.getElementById('exportCovers').checked;
+            const includeStats = document.getElementById('exportStats').checked;
+
+            switch (format) {
+                case 'json':
+                    exportJSON(filename);
+                    break;
+                case 'csv':
+                    exportCSV(filename);
+                    break;
+                case 'excel':
+                    exportExcel(filename);
+                    break;
+                case 'txt':
+                    exportTXT(filename, includeStats);
+                    break;
+                case 'md':
+                    exportMarkdown(filename, includeStats);
+                    break;
+                case 'html':
+                    exportHTML(filename, includeCovers, includeStats);
+                    break;
+                case 'pdf':
+                    openCatalogPreview();
+                    showToast('Usa "Imprimir" y guarda como PDF', 'info');
+                    break;
+                case 'image':
+                    openCatalogPreview();
+                    setTimeout(() => exportCatalogImage(), 500);
+                    break;
+            }
+        }
+
+        // Export JSON
+        function exportJSON(filename) {
+            const data = {
+                exportDate: new Date().toISOString(),
+                totalBooks: books.length,
+                categories: [...new Set(books.map(b => b.category).filter(c => c))],
+                books: books.map(b => ({
+                    title: b.title,
+                    author: b.author,
+                    category: b.category,
+                    year: b.year,
+                    publisher: b.publisher,
+                    isbn: b.isbn,
+                    notes: b.notes,
+                    filename: b.filename,
+                    addedAt: b.addedAt,
+                    hasCover: !!b.cover
+                }))
+            };
+
+            downloadFile(JSON.stringify(data, null, 2), `${filename}.json`, 'application/json');
+        }
+
+        // Export CSV
+        function exportCSV(filename) {
+            let csv = 'Número,Título,Autor,Categoría,Año,Editorial,ISBN,Archivo,Fecha Agregado\n';
+            
+            books.forEach((book, i) => {
+                csv += `${i + 1},"${escapeCsv(book.title)}","${escapeCsv(book.author)}","${escapeCsv(book.category)}","${book.year}","${escapeCsv(book.publisher)}","${book.isbn}","${escapeCsv(book.filename)}","${book.addedAt}"\n`;
+            });
+
+            downloadFile(csv, `${filename}.csv`, 'text/csv');
+        }
+
+        // Export Excel
+        function exportExcel(filename) {
+            const data = books.map((book, i) => ({
+                'Nº': i + 1,
+                'Título': book.title,
+                'Autor': book.author || '',
+                'Categoría': book.category || '',
+                'Año': book.year || '',
+                'Editorial': book.publisher || '',
+                'ISBN': book.isbn || '',
+                'Notas': book.notes || '',
+                'Archivo': book.filename,
+                'Fecha Agregado': new Date(book.addedAt).toLocaleDateString()
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Catálogo');
+
+            // Column widths
+            ws['!cols'] = [
+                { wch: 5 }, { wch: 40 }, { wch: 25 }, { wch: 15 },
+                { wch: 8 }, { wch: 20 }, { wch: 15 }, { wch: 30 },
+                { wch: 30 }, { wch: 12 }
+            ];
+
+            XLSX.writeFile(wb, `${filename}.xlsx`);
+            showToast('Excel exportado', 'success');
+        }
+
+        // Export TXT
+        function exportTXT(filename, includeStats) {
+            let txt = '═'.repeat(70) + '\n';
+            txt += '                    CATÁLOGO DE LIBROS\n';
+            txt += '═'.repeat(70) + '\n\n';
+            txt += `Fecha: ${new Date().toLocaleDateString()}\n`;
+            txt += `Total de libros: ${books.length}\n\n`;
+
+            if (includeStats) {
+                const cats = {};
+                books.forEach(b => {
+                    const cat = b.category || 'Sin categoría';
+                    cats[cat] = (cats[cat] || 0) + 1;
+                });
+                txt += '─'.repeat(40) + '\n';
+                txt += 'ESTADÍSTICAS POR CATEGORÍA:\n';
+                txt += '─'.repeat(40) + '\n';
+                Object.entries(cats).sort((a, b) => b[1] - a[1]).forEach(([cat, count]) => {
+                    txt += `  • ${cat}: ${count}\n`;
+                });
+                txt += '\n';
+            }
+
+            txt += '─'.repeat(70) + '\n';
+            txt += 'LISTADO DE LIBROS:\n';
+            txt += '─'.repeat(70) + '\n\n';
+
+            books.forEach((book, i) => {
+                txt += `${String(i + 1).padStart(4)}. ${book.title}\n`;
+                if (book.author) txt += `       Autor: ${book.author}\n`;
+                if (book.category) txt += `       Categoría: ${book.category}\n`;
+                if (book.year) txt += `       Año: ${book.year}\n`;
+                txt += '\n';
+            });
+
+            txt += '═'.repeat(70) + '\n';
+            txt += `Generado: ${new Date().toLocaleString()}\n`;
+
+            downloadFile(txt, `${filename}.txt`, 'text/plain');
+        }
+
+        // Export Markdown
+        function exportMarkdown(filename, includeStats) {
+            let md = `# 📚 Catálogo de Libros\n\n`;
+            md += `**Fecha:** ${new Date().toLocaleDateString()}\n`;
+            md += `**Total:** ${books.length} libros\n\n`;
+
+            if (includeStats) {
+                md += `## 📊 Estadísticas\n\n`;
+                const cats = {};
+                books.forEach(b => {
+                    const cat = b.category || 'Sin categoría';
+                    cats[cat] = (cats[cat] || 0) + 1;
+                });
+                md += '| Categoría | Cantidad |\n|-----------|----------|\n';
+                Object.entries(cats).sort((a, b) => b[1] - a[1]).forEach(([cat, count]) => {
+                    md += `| ${cat} | ${count} |\n`;
+                });
+                md += '\n';
+            }
+
+            md += `## 📖 Libros\n\n`;
+            md += '| # | Título | Autor | Categoría | Año |\n';
+            md += '|---|--------|-------|-----------|-----|\n';
+
+            books.forEach((book, i) => {
+                md += `| ${i + 1} | ${book.title} | ${book.author || '-'} | ${book.category || '-'} | ${book.year || '-'} |\n`;
+            });
+
+            md += `\n---\n*Generado: ${new Date().toLocaleString()}*\n`;
+
+            downloadFile(md, `${filename}.md`, 'text/markdown');
+        }
+
+        // Export HTML
+        function exportHTML(filename, includeCovers, includeStats) {
+            const cats = {};
+            books.forEach(b => {
+                const cat = b.category || 'Sin categoría';
+                cats[cat] = (cats[cat] || 0) + 1;
+            });
+
+            let statsHtml = '';
+            if (includeStats) {
+                statsHtml = `
+                    <div class="stats-section">
+                        <h2>📊 Estadísticas</h2>
+                        <div class="stats-grid">
+                            ${Object.entries(cats).map(([cat, count]) => `
+                                <div class="stat-card">
+                                    <div class="stat-value">${count}</div>
+                                    <div class="stat-label">${cat}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const booksHtml = books.map((book, i) => `
+                <div class="book-card">
+                    ${includeCovers && book.cover ? 
+                        `<div class="book-cover"><img src="${book.cover}" alt=""></div>` :
+                        `<div class="book-cover"><div class="placeholder">📖</div></div>`
+                    }
+                    <div class="book-info">
+                        <div class="book-number">#${i + 1}</div>
+                        <div class="book-title">${escapeHtml(book.title)}</div>
+                        ${book.author ? `<div class="book-author">✍️ ${escapeHtml(book.author)}</div>` : ''}
+                        ${book.category ? `<span class="book-category">${book.category}</span>` : ''}
+                        ${book.year ? `<span class="book-year">${book.year}</span>` : ''}
+                    </div>
+                </div>
+            `).join('');
+
+            const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Libros</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { text-align: center; padding: 30px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border-radius: 12px; margin-bottom: 30px; }
+        header h1 { font-size: 2rem; margin-bottom: 10px; }
+        .stats-section { margin-bottom: 30px; }
+        .stats-section h2 { margin-bottom: 15px; color: #333; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 15px; }
+        .stat-card { background: white; padding: 20px; border-radius: 8px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .stat-value { font-size: 1.5rem; font-weight: bold; color: #667eea; }
+        .stat-label { font-size: 0.85rem; color: #666; }
+        .books-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+        .book-card { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 15px rgba(0,0,0,0.1); }
+        .book-cover { height: 200px; background: #eee; }
+        .book-cover img { width: 100%; height: 100%; object-fit: cover; }
+        .placeholder { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 3rem; color: #ccc; }
+        .book-info { padding: 15px; }
+        .book-number { font-size: 0.75rem; color: #999; margin-bottom: 5px; }
+        .book-title { font-weight: 600; margin-bottom: 8px; }
+        .book-author { font-size: 0.85rem; color: #666; margin-bottom: 8px; }
+        .book-category { font-size: 0.75rem; padding: 3px 10px; background: #e0e0e0; border-radius: 15px; display: inline-block; }
+        .book-year { font-size: 0.75rem; color: #999; margin-left: 5px; }
+        footer { text-align: center; margin-top: 30px; color: #999; font-size: 0.85rem; }
+        @media print { body { background: white; } .book-card { break-inside: avoid; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 Catálogo de Libros</h1>
+            <p>${books.length} libros • ${new Date().toLocaleDateString()}</p>
+        </header>
+        ${statsHtml}
+        <div class="books-grid">${booksHtml}</div>
+        <footer>Generado: ${new Date().toLocaleString()}</footer>
+    </div>
+</body>
+</html>`;
+
+            downloadFile(html, `${filename}.html`, 'text/html');
+        }
+
+        // Import Library
+        function importLibrary() {
+            const input = document.getElementById('importFile');
+            const file = input.files[0];
+            if (!file) {
+                showToast('Selecciona un archivo JSON', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.books && Array.isArray(data.books)) {
+                        books = [...books, ...data.books];
+                    } else if (Array.isArray(data)) {
+                        books = [...books, ...data];
+                    }
+                    saveLibrary();
+                    renderBooks();
+                    showToast('Biblioteca importada', 'success');
+                } catch (error) {
+                    showToast('Error al importar', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Close Modal
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        // Helpers
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function escapeCsv(text) {
+            if (!text) return '';
+            return text.replace(/"/g, '""');
+        }
+
+        function downloadFile(content, filename, type) {
+            const blob = new Blob([content], { type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`${filename} descargado`, 'success');
+        }
+    </script>
+</body>
+</html>
